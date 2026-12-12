@@ -29,6 +29,7 @@ use SquadronStrike\ServerExpiry\Filament\Admin\Resources\Servers\Pages\CustomLis
 use SquadronStrike\ServerExpiry\Filament\Admin\Resources\Servers\Pages\EditServer as CustomEditServer;
 use SquadronStrike\ServerExpiry\Filament\Admin\Resources\WebhookDelivery\WebhookDeliveryResource;
 use SquadronStrike\ServerExpiry\Filament\Admin\Resources\WebhookEndpoint\WebhookEndpointResource;
+use SquadronStrike\ServerExpiry\Support\ConfigBoolean;
 use SquadronStrike\ServerExpiry\Support\Expiry;
 use Throwable;
 
@@ -217,6 +218,13 @@ class ServerExpiryPlugin implements HasPluginSettings, Plugin
 
         // The form uses a comma-separated string for the warning thresholds.
         $data['warning_days_notice'] = implode(',', (array) $data['warning_days_notice']);
+
+        // The toggles are seeded from .env, where a saved switch is '1', 'yes'
+        // or '' — never a PHP boolean. Normalizing here keeps the modal showing
+        // what the scheduler will actually do (Filament treats the string
+        // 'false' as a truthy toggle state).
+        $data['auto_suspend_enabled'] = ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true);
+        $data['notify_owner_on_suspend'] = ConfigBoolean::fromConfig('server-expiry.notify_owner_on_suspend', true);
 
         return $data;
     }

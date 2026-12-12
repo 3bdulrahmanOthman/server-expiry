@@ -8,6 +8,7 @@ use App\Models\Server;
 use Carbon\CarbonImmutable;
 use SquadronStrike\ServerExpiry\Application\Contracts\ExpirationService;
 use SquadronStrike\ServerExpiry\Domain\Expiration\Enums\ExpirationStatus;
+use SquadronStrike\ServerExpiry\Support\ConfigBoolean;
 
 /**
  * Precomputed view model for the owner-facing Expiration page (v2.1, H5).
@@ -90,7 +91,11 @@ final class ExpirationView
         }
 
         $graceHours = max(0, (int) config('server-expiry.grace_period_hours', 0));
-        $autoSuspendEnabled = (bool) config('server-expiry.auto_suspend_enabled', true);
+        // Same normalization boundary as the repository: a `.env` value reaches
+        // config() as a string, and `(bool) 'false'` is true in PHP — the owner
+        // page would then show a "suspension in ..." countdown for a server the
+        // scheduler will never suspend.
+        $autoSuspendEnabled = ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true);
 
         $graceEndsAtLabel = null;
         $countdownSeconds = null;

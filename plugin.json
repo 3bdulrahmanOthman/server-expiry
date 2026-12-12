@@ -3,10 +3,11 @@
     "name": "Server Expiry & Auto-Suspend",
     "author": "Abdulrahman Othman",
     "version": "2.2.3",
+    "api_version": 1,
     "description": "Adds server expiration dates and automated suspension capabilities to Pelican Panel.",
     "category": "plugin",
     "url": "https://github.com/3bdulrahmanOthman/server-expiry",
-    "update_url": "https://hub.pelican.dev/plugins/server-expiry/update.json",
+    "update_url": "https://pelican.dev/plugins/server-expiry/update.json",
     "namespace": "SquadronStrike\\ServerExpiry",
     "class": "ServerExpiryPlugin",
     "panels": [

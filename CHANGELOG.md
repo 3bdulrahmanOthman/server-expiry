@@ -7,20 +7,100 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Boolean settings no longer crash the lifecycle command.** Both
+  `isAutoSuspendEnabled()` and `isNotifyOwnerOnSuspendEnabled()` declared a
+  strict `: bool` return but returned `config(...)` directly. `env()` only
+  converts the literal words `true` and `false`, so any other `.env` value
+  (`=1`, `=yes`, or `=` — which is what the panel's settings dialog writes for
+  a toggle that is switched off) reached the return statement as a string and
+  aborted `pelican:process-server-expiration` with
+  `Return value must be of type bool, string returned`. Both settings now go
+  through one shared normalization boundary (`Support\ConfigBoolean`) that
+  keeps native booleans, understands `true`/`false`, `1`/`0` and `yes`/`no`,
+  keeps the documented default when the key is absent, and resolves anything
+  else to **false** — an unusable value can never switch automatic suspensions
+  on by accident. No `(bool)` cast is involved: `(bool) 'false'` is true.
+- An explicit `null` in the environment (`SERVER_EXPIRY_AUTO_SUSPEND=null`, which
+  Laravel's parser maps to PHP null) is treated as malformed configuration and
+  resolves to `false`. It previously read as "not configured" and therefore as
+  the documented default `true`, which would have enabled automatic suspensions
+  on a value the plugin does not understand. A genuinely absent key still keeps
+  the documented default.
+- The owner-facing Expiration page read the same setting with a naive `(bool)`
+  cast, so with `SERVER_EXPIRY_AUTO_SUSPEND=false` it still showed a
+  "suspension in …" countdown for a server the scheduler would never suspend.
+  It now uses the same boundary.
+- The plugin settings dialog now receives real booleans from
+  `getSettingsFormData()` instead of the raw `.env` string, so a saved "off"
+  toggle is not rendered as "on".
+- `SERVER_EXPIRY_NOTIFY_ON_SUSPEND=false` is now honoured by the scheduled
+  lifecycle. The consolidated command dispatches `ServerSuspendedByExpiration`,
+  whose listener sent the owner notice unconditionally; only the standalone
+  `pelican:suspend-expired-servers` command checked the setting. The listener
+  now skips the notice and closes the idempotency claim as `sent`, so a
+  suppressed notice is never retried.
+- **The notification listeners were never wired to their events.**
+  `ExpirationServiceProvider::boot()` registered `Event::listen()` for
+  `ExpirationSet`, `ExpirationCleared`, `ServerRenewed`, `ExpirationWarning` and
+  `ServerSuspendedByExpiration` without importing those classes, so `::class`
+  resolved inside the `Providers` namespace and the listeners were attached to
+  `SquadronStrike\ServerExpiry\Providers\<Event>` — event names nothing ever
+  dispatches. No owner warning or suspension notice could fire, and the
+  listeners' log lines were dead. The five imports are added; the panel-level
+  lifecycle tests now prove the chain end to end (command → event → listener →
+  notification).
+- `ServerRenewedListener` and `ExpirationSetListener` interpolated an
+  `ExpirationDate` value object into a log message, which throws
+  "Object of class ... could not be converted to string". The defect was
+  invisible while the listeners were unwired; once wired it broke the admin
+  renew action. Both now format the date (or "permanent").
+- `ReflectionMethod::setAccessible()` removed from a test helper; it has had no
+  effect since PHP 8.1 and is deprecated in PHP 8.5.
+
+### Added
+- `plugin.json` declares `"api_version": 1` (integer). The panel's Plugins table
+  no longer shows "plugin.json does not declare an api_version, assuming 1".
+- Regression coverage for the configuration boundary: `ConfigBooleanTest`,
+  `BooleanConfigBoundaryTest` (the full true/false/'true'/'false'/'1'/'0'/
+  'yes'/'no'/missing/invalid/null matrix against the real repository, for both
+  settings), `AutoSuspendLifecycleGateTest` (real repository + real service:
+  enabled allows suspension, disabled and malformed never do, grace 0 still
+  suspends, positive grace still defers), `Source\ConfigBooleanBoundaryTest`
+  (guards against a new `(bool) config(...)` or a raw `return config(...)` in a
+  bool method), `Source\PluginManifestTest` (api_version is the integer 1,
+  update_url is the canonical domain, every other manifest property unchanged),
+  and `tests/Filament/ServerExpiry/LifecycleCommandTest`, which runs the real
+  `pelican:process-server-expiration` command against a real panel and asserts
+  suspension, warning processing, owner notices and grace handling for enabled,
+  disabled and malformed configuration.
+
 ### Changed
 - Settings form fields no longer declare `->default(...)`, matching the
   convention Pelican's official plugins adopted for panel v1.0.0-rc.3
   (`pelican/plugins@c2c6547`). The panel fills the settings modal from
   `getSettingsFormData()`, so defaults were redundant; values shown and
   saved are unchanged on every supported panel version.
+- `plugin.json` now points `update_url` at the canonical Pelican domain,
+  `https://pelican.dev/plugins/server-expiry/update.json` (the Hub moved to
+  `pelican.dev`; `hub.pelican.dev` still serves the same feed). The update feed
+  itself (`update.json`) is unchanged. README Hub links point at
+  `https://pelican.dev/plugins/server-expiry`; the changelog entries below keep
+  the URL that was current when each release shipped.
 
 ### Compatibility
-- Verified against Pelican Panel v1.0.0-rc.3 and v1.0.0-rc.4: the plugin
-  manifest schema, plugin api version 1, the `HasPluginSettings` contract,
-  the `CanCustomize*` registration hooks, `SuspensionService`, and the
+- Verified against Pelican Panel v1.0.0 (stable): the full Filament feature
+  suite (63 tests, 262 assertions) runs green against a real panel checkout on
+  PHP 8.4, including the lifecycle command tests. Minimum supported panel
+  version remains `1.0.0-beta38` (`panel_version: ^1.0.0-beta38`).
+- Standalone suite: 431 tests / 1435 assertions pass on PHP 8.3.32, 8.4.23 and
+  8.5.8 with no deprecations, and `php -l` is clean for all 139 plugin PHP files
+  on 8.3 and 8.5.
+- Previously verified against Pelican Panel v1.0.0-rc.3 and v1.0.0-rc.4: the
+  plugin manifest schema, plugin api version 1, the `HasPluginSettings`
+  contract, the `CanCustomize*` registration hooks, `SuspensionService`, and the
   Application API request base the plugin builds on are unchanged or
-  signature-compatible. Minimum supported panel version remains
-  `1.0.0-beta38` (`panel_version: ^1.0.0-beta38`).
+  signature-compatible.
 
 ## [2.2.3] - 2026-10-19
 

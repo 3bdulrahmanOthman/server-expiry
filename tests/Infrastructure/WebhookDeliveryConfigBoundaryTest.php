@@ -230,8 +230,10 @@ final class WebhookDeliveryConfigBoundaryTest extends TestCase
 
     private function read(string $method, mixed ...$arguments): int
     {
+        // No setAccessible() call: it has had no effect since PHP 8.1 and is
+        // deprecated in 8.5, and ReflectionMethod::invoke() reaches private
+        // methods without it.
         $reflection = new ReflectionMethod(WebhookDeliveryService::class, $method);
-        $reflection->setAccessible(true);
 
         return $reflection->invoke(new WebhookDeliveryService, ...$arguments);
     }
