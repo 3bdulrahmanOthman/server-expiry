@@ -87,7 +87,7 @@ class WebhookDeliveryService
     {
         $token = WebhookDeliveryClaim::newToken();
         $now = now();
-        $staleBefore = $now->copy()->subSeconds(WebhookDeliveryClaim::LEASE_SECONDS);
+        $staleBefore = (clone $now)->subSeconds(WebhookDeliveryClaim::LEASE_SECONDS);
 
         $claimed = WebhookDelivery::where('id', $delivery->id)
             // A success is finished; only due retries and pending rows are candidates.
@@ -507,7 +507,7 @@ class WebhookDeliveryService
         $finalizedCount = $this->finalizeAbandonedExhaustedClaims();
 
         $now = now();
-        $staleBefore = $now->copy()->subSeconds(WebhookDeliveryClaim::LEASE_SECONDS);
+        $staleBefore = (clone $now)->subSeconds(WebhookDeliveryClaim::LEASE_SECONDS);
 
         $candidates = WebhookDelivery::whereColumn('attempt', '<', 'max_attempts')
             ->where(function ($query) use ($now, $staleBefore) {

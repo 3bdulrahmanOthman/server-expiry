@@ -82,7 +82,7 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
 
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->pdo->exec(
+        $this->pdo->prepare(
             "CREATE TABLE webhook_deliveries (
                 id INTEGER PRIMARY KEY,
                 status VARCHAR CHECK (status IN ('pending','success','failed')),
@@ -95,17 +95,17 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
                 error_message TEXT NULL,
                 endpoint_id INTEGER NULL
             )"
-        );
+        )->execute();
 
         // The endpoint carries the failure counters the terminal failure updates.
-        $this->pdo->exec(
+        $this->pdo->prepare(
             'CREATE TABLE webhook_endpoints (
                 id INTEGER PRIMARY KEY,
                 failure_count INTEGER NOT NULL DEFAULT 0,
                 last_failed_at TEXT NULL
             )'
-        );
-        $this->pdo->exec('INSERT INTO webhook_endpoints (id, failure_count) VALUES (1, 0)');
+        )->execute();
+        $this->pdo->prepare('INSERT INTO webhook_endpoints (id, failure_count) VALUES (1, 0)')->execute();
 
         $this->now = new DateTimeImmutable('2026-01-01 12:00:00');
     }
@@ -158,11 +158,11 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
      */
     private function release(int $id): void
     {
-        $this->pdo->exec(
+        $this->pdo->prepare(
             "UPDATE webhook_deliveries
                 SET claimed_at = '2026-01-01 11:00:00', claim_token = NULL, next_attempt_at = '2026-01-01 11:00:00'
               WHERE id = {$id}"
-        );
+        )->execute();
     }
 
     /**
@@ -220,11 +220,11 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
         }
 
         if ($candidate['endpoint_id'] !== null) {
-            $this->pdo->exec(
+            $this->pdo->prepare(
                 "UPDATE webhook_endpoints
                     SET failure_count = failure_count + 1, last_failed_at = '{$this->now->format('Y-m-d H:i:s')}'
                   WHERE id = {$candidate['endpoint_id']}"
-            );
+            )->execute();
         }
 
         return true;
@@ -319,12 +319,12 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
         self::assertSame(1, (int) $this->row(1)['attempt']);
 
         // The lease expires and a new worker recovers the row for send 2.
-        $this->pdo->exec("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:00:00' WHERE id = 1");
+        $this->pdo->prepare("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:00:00' WHERE id = 1")->execute();
         self::assertSame(1, $this->claim(1, 'recovery-worker'));
         self::assertSame(2, (int) $this->row(1)['attempt']);
 
         // Budget exhausted: no third send, even after another lease expiry.
-        $this->pdo->exec("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:00:00' WHERE id = 1");
+        $this->pdo->prepare("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:00:00' WHERE id = 1")->execute();
         self::assertSame(0, $this->claim(1, 'third-worker'));
     }
 
@@ -404,7 +404,7 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
         $this->insert(1, 'pending', 1, 3, '2026-01-01 12:00:00', '2026-01-01 11:59:30');
         self::assertSame(0, $this->claim(1, 'other'), 'A live lease must not be stolen');
 
-        $this->pdo->exec("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:50:00' WHERE id = 1");
+        $this->pdo->prepare("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:50:00' WHERE id = 1")->execute();
         self::assertSame(1, $this->claim(1, 'other'), 'A lease that ran out is recoverable');
     }
 
@@ -415,7 +415,7 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
         self::assertSame(1, $this->claim(1, 'slow-worker'));
 
         // The lease expires and a second worker takes over.
-        $this->pdo->exec("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:00:00' WHERE id = 1");
+        $this->pdo->prepare("UPDATE webhook_deliveries SET claimed_at = '2026-01-01 11:00:00' WHERE id = 1")->execute();
         self::assertSame(1, $this->claim(1, 'new-worker'));
 
         // The slow worker's late response arrives and tries to finalize.
@@ -537,7 +537,7 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
         $candidate = $this->recoverCandidates()[0];
 
         // Laravel's nesting form: SAVEPOINT / ROLLBACK TO SAVEPOINT.
-        $this->pdo->exec('SAVEPOINT outcome');
+        $this->pdo->prepare('SAVEPOINT outcome')->execute();
 
         // First statement of the pair: the ownership CAS.
         $cas = $this->pdo->prepare(self::RECOVER_SQL);
@@ -555,10 +555,10 @@ final class WebhookDeliveryClaimSqlTest extends TestCase
         $failed = false;
 
         try {
-            $this->pdo->exec('UPDATE webhook_endpoints SET unavailable_column = 1 WHERE id = 1');
+            $this->pdo->prepare('UPDATE webhook_endpoints SET unavailable_column = 1 WHERE id = 1')->execute();
         } catch (\PDOException) {
             $failed = true;
-            $this->pdo->exec('ROLLBACK TO SAVEPOINT outcome');
+            $this->pdo->prepare('ROLLBACK TO SAVEPOINT outcome')->execute();
         }
 
         self::assertTrue($failed, 'The second statement must fail for this test to prove anything');
