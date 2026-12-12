@@ -30,9 +30,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use SquadronStrike\ServerExpiry\Application\Services\ExpirationService;
 use SquadronStrike\ServerExpiry\Console\Commands\ProcessServerExpirationCommand;
-use SquadronStrike\ServerExpiry\Domain\Events\ServerSuspendedByExpiration;
-use SquadronStrike\ServerExpiry\Listeners\ServerSuspendedByExpirationListener;
+use SquadronStrike\ServerExpiry\Domain\Events\ExpirationSet;
+use SquadronStrike\ServerExpiry\Domain\Events\ServerRenewed;
+use SquadronStrike\ServerExpiry\Domain\Expiration\ValueObjects\ExpirationDate;
+use SquadronStrike\ServerExpiry\Listeners\ExpirationSetListener;
+use SquadronStrike\ServerExpiry\Listeners\ServerRenewedListener;
 use SquadronStrike\ServerExpiry\Notifications\ServerExpiredNotification;
+use SquadronStrike\ServerExpiry\Notifications\ServerExpiringWarningNotification;
 use SquadronStrike\ServerExpiry\Providers\ExpirationApiRouteServiceProvider;
 use SquadronStrike\ServerExpiry\Providers\ExpirationServiceProvider;
 use SquadronStrike\ServerExpiry\Providers\ServerExpiryServiceProvider;
@@ -296,7 +300,7 @@ it('still suspends and closes the claim when owner mail is turned off', function
 |--------------------------------------------------------------------------
 */
 
-it('still processes warnings when the lifecycle is enabled', function () {
+it('delivers the expiry warning to the owner and closes its idempotency record', function () {
     config()->set('server-expiry.auto_suspend_enabled', 'true');
     config()->set('server-expiry.warning_days_notice', '7,3,1');
 
@@ -307,6 +311,77 @@ it('still processes warnings when the lifecycle is enabled', function () {
     expect($status)->toBe(0);
     expect($output)->toContain('Processed 1 warning(s)');
     expect($server->fresh()->isSuspended())->toBeFalse();
+
+    // The full chain: command -> ExpirationWarning event -> ExpirationWarningListener
+    // -> ServerExpiringWarningNotification. Asserting the output alone would pass
+    // even when the listener is not wired to the event.
+    Notification::assertSentTo($server->user, ServerExpiringWarningNotification::class);
+
+    $claim = DB::table('notification_idempotency')
+        ->where('server_id', (string) $server->id)
+        ->where('notification_type', 'expiry_warning')
+        ->where('identifier', '7')
+        ->first();
+
+    expect($claim)->not->toBeNull();
+    expect($claim->status)->toBe('sent');
+    expect($claim->sent_at)->not->toBeNull();
+});
+
+it('does not deliver an expiry warning twice for the same threshold', function () {
+    config()->set('server-expiry.auto_suspend_enabled', 'true');
+    config()->set('server-expiry.warning_days_notice', '7,3,1');
+
+    $server = serverExpiryExpiringServer(5);
+
+    serverExpiryRunLifecycleCommand();
+    Notification::assertSentTo($server->user, ServerExpiringWarningNotification::class);
+
+    // A second pass must not re-send: the idempotency row is claimed as sent.
+    serverExpiryRunLifecycleCommand();
+
+    Notification::assertSentToTimes($server->user, ServerExpiringWarningNotification::class, 1);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Renewal and set listeners, now that they are actually wired
+|--------------------------------------------------------------------------
+*/
+
+it('handles ExpirationSet and ServerRenewed without throwing on the value object', function (bool $permanent) {
+    $server = serverExpiryExpiringServer(30);
+
+    $expiration = $permanent
+        ? ExpirationDate::permanent()
+        : ExpirationDate::fromDateTime(new DateTimeImmutable('+30 days'));
+
+    app(ExpirationSetListener::class)
+        ->handle(new ExpirationSet($server->id, $expiration, new DateTimeImmutable('now')));
+
+    app(ServerRenewedListener::class)
+        ->handle(new ServerRenewed($server->id, $expiration, new DateTimeImmutable('now')));
+
+    // Reaching here means neither listener tried to cast the value object to a
+    // string, which used to throw out of the renewal path.
+    expect(true)->toBeTrue();
+})->with([true, false]);
+
+it('renews a suspended server through the service without throwing', function () {
+    config()->set('server-expiry.auto_suspend_enabled', 'true');
+
+    $server = serverExpiryExpiredServer(72);
+
+    // Suspended by the lifecycle, then renewed: renew() dispatches ServerRenewed,
+    // which reaches the listener that used to cast the value object to a string.
+    serverExpiryRunLifecycleCommand();
+    expect($server->fresh()->isSuspended())->toBeTrue();
+
+    $service = app(ExpirationService::class);
+    $service->renew($server->id, ExpirationDate::fromDateTime(new DateTimeImmutable('+30 days')));
+
+    expect($service->isExpired($server->id))->toBeFalse();
+    expect($service->getRepository()->getExpiration($server->id)->isPermanent())->toBeFalse();
 });
 
 it('suspends an expired server with the documented zero grace period', function () {
