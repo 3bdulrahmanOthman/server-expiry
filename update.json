@@ -1,7 +1,7 @@
 {
     "*": {
-        "version": "2.2.3",
-        "download_url": "https://github.com/3bdulrahmanOthman/server-expiry/releases/download/v2.2.3/server-expiry-v2.2.3.zip",
-        "sha256": "6d41b8f546c11421438f2bc33381c4f1fd2138f10b26fecf9844dccca0f02f0d"
+        "version": "2.2.4",
+        "download_url": "https://github.com/3bdulrahmanOthman/server-expiry/releases/download/v2.2.4/server-expiry-v2.2.4.zip",
+        "sha256": "c1249795087b3161c1fa99f4c627746b353366485e13ab416378a8be6d16f780"
     }
 }
