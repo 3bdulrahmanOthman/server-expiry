@@ -97,7 +97,18 @@ final class PluginManifestTest extends TestCase
         self::assertSame('server-expiry', $manifest['id'] ?? null);
         self::assertSame('Server Expiry & Auto-Suspend', $manifest['name'] ?? null);
         self::assertSame('Abdulrahman Othman', $manifest['author'] ?? null);
-        self::assertSame('2.2.3', $manifest['version'] ?? null);
+        // The version is a release fact, not a fixture: it must be a semver
+        // string and the CHANGELOG must carry a matching section, so a version
+        // bump cannot leave the manifest and the changelog out of step (or fail
+        // this test for doing its job).
+        $version = $manifest['version'] ?? null;
+        self::assertIsString($version);
+        self::assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/', $version);
+        self::assertStringContainsString(
+            '## ['.$version.']',
+            (string) file_get_contents(__DIR__.'/../../CHANGELOG.md'),
+            'plugin.json version must have a matching CHANGELOG section'
+        );
         self::assertSame('plugin', $manifest['category'] ?? null);
         self::assertSame('https://github.com/3bdulrahmanOthman/server-expiry', $manifest['url'] ?? null);
         self::assertSame('SquadronStrike\\ServerExpiry', $manifest['namespace'] ?? null);
