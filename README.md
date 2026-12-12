@@ -9,7 +9,7 @@
 
 </div>
 
-**Release status:** v2.2.3 is the current version. See the [releases page](https://github.com/3bdulrahmanOthman/server-expiry/releases) and the [Pelican Hub page](https://hub.pelican.dev/plugins/server-expiry).
+**Release status:** v2.2.3 is the current version. See the [releases page](https://github.com/3bdulrahmanOthman/server-expiry/releases) and the [Pelican Hub page](https://pelican.dev/plugins/server-expiry).
 
 **Server Expiry gives every Pelican Panel server a lifecycle.** Set an expiry
 date, warn owners before it lapses, grant a grace period, suspend automatically
@@ -162,6 +162,13 @@ Values are normalized defensively: unusable numbers fall back to a safe minimum
 negative), and invalid warning thresholds are dropped instead of crashing the
 scheduler.
 
+The two on/off settings accept `true`/`false`, `1`/`0` and `yes`/`no`, in any
+letter case. A blank value (`SERVER_EXPIRY_AUTO_SUSPEND=`, which is what the
+settings dialog writes when a toggle is switched off) means off. Anything
+unrecognized also means off: an unusable value can never switch automatic
+suspensions or owner mail on by accident. `SERVER_EXPIRY_GRACE_HOURS=0` is the
+documented default and means "no extra grace", not "never suspend".
+
 ## Webhooks
 
 Manage endpoints in *Admin Area → Server Expiry → Webhook Endpoints* and inspect
@@ -260,7 +267,7 @@ the consolidated command is what the scheduler runs.
   inheritance check, and negative-control fixtures; the PR reports 305 tests /
   1,006 assertions across PHP 8.3, 8.4 and 8.5.
 - Publication status: v2.2.3 is packaged for GitHub and Hub publication; use
-  the [Pelican Hub page](https://hub.pelican.dev/plugins/server-expiry) for the
+  the [Pelican Hub page](https://pelican.dev/plugins/server-expiry) for the
   current public release.
 - Install the new release over the existing `plugins/server-expiry/` folder and
   run the panel's plugin update, or use the **Update** action in
