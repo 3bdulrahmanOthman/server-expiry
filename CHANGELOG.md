@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps the documented default when the key is absent, and resolves anything
   else to **false** — an unusable value can never switch automatic suspensions
   on by accident. No `(bool)` cast is involved: `(bool) 'false'` is true.
+- An explicit `null` in the environment (`SERVER_EXPIRY_AUTO_SUSPEND=null`, which
+  Laravel's parser maps to PHP null) is treated as malformed configuration and
+  resolves to `false`. It previously read as "not configured" and therefore as
+  the documented default `true`, which would have enabled automatic suspensions
+  on a value the plugin does not understand. A genuinely absent key still keeps
+  the documented default.
 - The owner-facing Expiration page read the same setting with a naive `(bool)`
   cast, so with `SERVER_EXPIRY_AUTO_SUSPEND=false` it still showed a
   "suspension in …" countdown for a server the scheduler would never suspend.
