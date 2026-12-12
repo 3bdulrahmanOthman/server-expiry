@@ -12,6 +12,7 @@ use SquadronStrike\ServerExpiry\Domain\Expiration\Exceptions\ExpirationException
 use SquadronStrike\ServerExpiry\Domain\Expiration\ValueObjects\ExpirationDate;
 use SquadronStrike\ServerExpiry\Domain\Expiration\ValueObjects\GracePeriod;
 use SquadronStrike\ServerExpiry\Domain\Expiration\ValueObjects\WarningThreshold;
+use SquadronStrike\ServerExpiry\Support\ConfigBoolean;
 
 /**
  * Eloquent implementation of the expiration repository.
@@ -199,21 +200,31 @@ class EloquentExpirationRepository implements ExpirationRepository
     /**
      * Check if auto-suspension is enabled.
      *
+     * The raw config value can be a string ('1', 'yes', 'false', or '' — the
+     * shape Pelican's Env writer produces for a saved toggle), so it is
+     * normalized by the shared ConfigBoolean boundary instead of being returned
+     * directly: returning a string from this strict `: bool` method was the
+     * production TypeError. Malformed values fail safe to false, so a bad .env
+     * entry can never enable unexpected automatic suspensions.
+     *
      * @return bool True if auto-suspension is enabled
      */
     public function isAutoSuspendEnabled(): bool
     {
-        return config('server-expiry.auto_suspend_enabled', true);
+        return ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true);
     }
 
     /**
      * Check if owner notifications are enabled on suspension.
      *
+     * Normalized through the same ConfigBoolean boundary as
+     * isAutoSuspendEnabled() so both settings share one parsing rule.
+     *
      * @return bool True if owner notifications are enabled
      */
     public function isNotifyOwnerOnSuspendEnabled(): bool
     {
-        return config('server-expiry.notify_owner_on_suspend', true);
+        return ConfigBoolean::fromConfig('server-expiry.notify_owner_on_suspend', true);
     }
 
     /**
