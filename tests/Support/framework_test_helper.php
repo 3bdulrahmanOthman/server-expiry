@@ -19,9 +19,9 @@ if (! function_exists('now')) {
      * Returns the engine class explicitly (no unqualified reference, which would
      * fatal from this namespace — the defect these suites guard). Carbon when it
      * is installed (the behavioral delivery tests exercise code paths that use
-     * Carbon-only methods like addSeconds()/copy(), exactly as the panel
-     * provides them); otherwise a plain DateTimeImmutable, on which the portable
-     * claim predicate still provably runs.
+     * Carbon-only methods such as addSeconds(), exactly as the panel provides
+     * them); otherwise a plain DateTimeImmutable, on which the portable claim
+     * predicate still provably runs.
      */
     function now(): DateTimeImmutable
     {

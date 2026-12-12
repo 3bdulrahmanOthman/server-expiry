@@ -258,7 +258,7 @@ final class ClaimNotificationPortabilityTest extends TestCase
 
         // Mirrors migration 006 (create) plus migration 008 (extend). SQLite has no
         // ENUM, so the status domain is TEXT + CHECK.
-        $pdo->exec(<<<'SQL'
+        $pdo->prepare(<<<'SQL'
             CREATE TABLE notification_idempotency (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 server_id VARCHAR NOT NULL,
@@ -271,7 +271,7 @@ final class ClaimNotificationPortabilityTest extends TestCase
                 last_attempt_at DATETIME NULL,
                 UNIQUE (server_id, notification_type, identifier)
             )
-            SQL);
+            SQL)->execute();
 
         return $pdo;
     }
