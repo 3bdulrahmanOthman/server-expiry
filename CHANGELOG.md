@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.2.4] - 2026-12-12
+## [2.2.5] - 2026-12-12
+
+> **2.2.4 was never published.** It was prepared, tagged and then withdrawn
+> before any asset existed: GitHub's immutable-release protection had already
+> claimed the `v2.2.4` tag, so the ref could not be recreated and no release
+> could be published under it. The content of this release is exactly what
+> 2.2.4 was meant to be, and 2.2.4 is skipped in the version history.
 
 ### Fixed
 - **Boolean settings no longer crash the lifecycle command.** Both
