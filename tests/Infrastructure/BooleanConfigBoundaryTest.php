@@ -115,6 +115,7 @@ final class BooleanConfigBoundaryTest extends TestCase
             'negative integer' => [-1],
             'array' => [[true]],
             'object' => [new \stdClass],
+            'explicit null (env `null` / `(null)`)' => [null],
         ];
     }
 
@@ -133,11 +134,26 @@ final class BooleanConfigBoundaryTest extends TestCase
     }
 
     /**
-     * null is "not configured", not "malformed": the documented default stands.
+     * An explicit null is malformed configuration, not a missing key: Laravel's
+     * environment parser maps `.env` `null`/`(null)` to PHP null, and
+     * SERVER_EXPIRY_AUTO_SUSPEND defaults to true, so treating null as "not
+     * configured" would enable automatic suspensions on a nonsense value.
      */
-    public function test_null_configuration_falls_back_to_the_documented_default(): void
+    public function test_explicit_null_configuration_uses_the_safe_fallback(): void
     {
         set_test_config([self::AUTO_SUSPEND => null, self::NOTIFY => null]);
+
+        self::assertFalse($this->repository->isAutoSuspendEnabled());
+        self::assertFalse($this->repository->isNotifyOwnerOnSuspendEnabled());
+    }
+
+    /**
+     * A genuinely missing key still keeps the documented default for both
+     * settings, which is what the empty harness store represents.
+     */
+    public function test_absent_configuration_keeps_the_documented_default(): void
+    {
+        clear_test_config();
 
         self::assertTrue($this->repository->isAutoSuspendEnabled());
         self::assertTrue($this->repository->isNotifyOwnerOnSuspendEnabled());

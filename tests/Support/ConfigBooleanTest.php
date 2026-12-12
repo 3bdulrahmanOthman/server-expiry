@@ -99,13 +99,42 @@ final class ConfigBooleanTest extends TestCase
     }
 
     /**
-     * The documented default applies only to an absent key, and it is applied in
-     * both directions (a setting documented as false stays false when absent).
+     * The documented default applies to an absent key only, and fromConfig() is
+     * what distinguishes absent from explicit null.
      */
-    public function test_absent_value_keeps_the_documented_default(): void
+    public function test_absent_key_keeps_the_documented_default(): void
     {
-        self::assertTrue(ConfigBoolean::normalize(null, true));
+        self::assertTrue(ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true));
+        self::assertFalse(ConfigBoolean::fromConfig('server-expiry.notify_owner_on_suspend', false));
+    }
+
+    /**
+     * An explicit null is malformed, not absent: Laravel's environment parser
+     * maps the .env values `null` and `(null)` to PHP null, so the operator wrote
+     * something the plugin does not understand. The documented default for
+     * auto-suspend is true, so reading null as "not configured" would enable
+     * automatic suspensions on a nonsense value.
+     */
+    public function test_explicit_null_is_malformed_and_resolves_to_false(): void
+    {
+        self::assertFalse(ConfigBoolean::normalize(null, true));
         self::assertFalse(ConfigBoolean::normalize(null, false));
+
+        set_test_config(['server-expiry.auto_suspend_enabled' => null]);
+        self::assertFalse(ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true));
+    }
+
+    /**
+     * The two cases must stay distinguishable through the whole boundary: absent
+     * gives the default, explicit null gives the safe fallback.
+     */
+    public function test_absent_and_explicit_null_are_distinguishable(): void
+    {
+        clear_test_config();
+        self::assertTrue(ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true));
+
+        set_test_config(['server-expiry.auto_suspend_enabled' => null]);
+        self::assertFalse(ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true));
     }
 
     public function test_malformed_values_never_raise_a_type_error(): void
@@ -135,13 +164,14 @@ final class ConfigBooleanTest extends TestCase
     }
 
     /**
-     * A key explicitly set to null (config('…') returns null rather than the
-     * default) is "absent", not malformed.
+     * The harness must not collapse an explicit null into "missing" — that is
+     * what made the previous behaviour look correct in tests.
      */
-    public function test_null_config_value_uses_the_default_not_the_safe_fallback(): void
+    public function test_config_harness_keeps_explicit_null_distinguishable(): void
     {
         set_test_config(['server-expiry.auto_suspend_enabled' => null]);
 
-        self::assertTrue(ConfigBoolean::fromConfig('server-expiry.auto_suspend_enabled', true));
+        self::assertNull(config('server-expiry.auto_suspend_enabled', 'DEFAULT'));
+        self::assertSame('DEFAULT', config('server-expiry.absent_key', 'DEFAULT'));
     }
 }

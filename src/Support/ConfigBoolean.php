@@ -44,6 +44,12 @@ namespace SquadronStrike\ServerExpiry\Support;
 final class ConfigBoolean
 {
     /**
+     * Sentinel passed to config() so an absent key is distinguishable from a key
+     * that is present and holds null. A config value can never be this object.
+     */
+    private static ?object $missing = null;
+
+    /**
      * Spellings that mean true.
      *
      * @var list<string>
@@ -69,9 +75,9 @@ final class ConfigBoolean
             return $value;
         }
 
-        // Absent key: keep the documented default.
+        // Explicit null is malformed, not absent: see the class docblock.
         if ($value === null) {
-            return $default;
+            return false;
         }
 
         if (is_int($value)) {
@@ -116,6 +122,20 @@ final class ConfigBoolean
      */
     public static function fromConfig(string $key, bool $default): bool
     {
-        return self::normalize(config($key, $default), $default);
+        $value = config($key, self::missing());
+
+        if ($value === self::missing()) {
+            return $default;
+        }
+
+        return self::normalize($value, $default);
+    }
+
+    /**
+     * The sentinel used to detect an absent configuration key.
+     */
+    private static function missing(): object
+    {
+        return self::$missing ??= new \stdClass;
     }
 }

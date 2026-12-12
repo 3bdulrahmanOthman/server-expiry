@@ -9,6 +9,11 @@
  * config() is already defined and this file must never shadow it. Values are
  * seeded per-test through set_test_config(); unknown keys return the caller's
  * default, exactly like Laravel's config().
+ *
+ * The lookup uses array_key_exists() rather than `??` on purpose: `??` collapses
+ * a key that is present and holds null into "missing", which would hide the
+ * difference between an absent setting and an explicitly configured null. The
+ * real Laravel Config Repository keeps them distinct, and so must the stand-in.
  */
 
 declare(strict_types=1);
@@ -22,7 +27,9 @@ if (! function_exists('config')) {
             return $GLOBALS['__test_config_store'];
         }
 
-        return $GLOBALS['__test_config_store'][$key] ?? $default;
+        return array_key_exists($key, $GLOBALS['__test_config_store'])
+            ? $GLOBALS['__test_config_store'][$key]
+            : $default;
     }
 }
 
